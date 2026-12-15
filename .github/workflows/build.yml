@@ -1,0 +1,14 @@
+name: Build FF TELA MAX
+
+on:
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Baixar arquivos
+        uses: actions/checkout@v4
+
+      - name: Preparar ambiente
+        run: echo "FF TELA MAX preparado"
