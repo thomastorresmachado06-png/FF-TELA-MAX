@@ -6,7 +6,9 @@ plugins {
 android {
     namespace 'com.fftelamax.app'
     compileSdk 35
-
+buildFeatures {
+    aidl true
+}
     defaultConfig {
         applicationId 'com.fftelamax.app'
         minSdk 24
