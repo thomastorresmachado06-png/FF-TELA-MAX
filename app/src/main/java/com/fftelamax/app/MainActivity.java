@@ -1,22 +1,24 @@
-
 package com.fftelamax.app;
 
 import android.app.Activity;
 import android.os.Bundle;
 import android.content.pm.PackageManager;
+import android.content.SharedPreferences;
 import android.graphics.Color;
 import android.view.Gravity;
 import android.widget.*;
 
+import rikka.shizuku.Shizuku;
+
 public class MainActivity extends Activity {
 
     private static final int CODIGO_AUTORIZACAO = 100;
+
     private TextView status;
     private EditText largura, altura;
-    private int larguraOriginal;
-    private int alturaOriginal;
+    private SharedPreferences preferencias;
 
-    private final rikka.shizuku.Shizuku.OnRequestPermissionResultListener
+    private final Shizuku.OnRequestPermissionResultListener
             resultadoPermissao = (codigo, resultado) -> {
         if (codigo == CODIGO_AUTORIZACAO) {
             status.setText(resultado == PackageManager.PERMISSION_GRANTED
@@ -29,16 +31,32 @@ public class MainActivity extends Activity {
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
 
-        rikka.shizuku.Shizuku.addRequestPermissionResultListener(
+        preferencias = getSharedPreferences(
+                "FF_TELA_MAX", MODE_PRIVATE);
+
+        Shizuku.addRequestPermissionResultListener(
                 resultadoPermissao);
 
         android.util.DisplayMetrics metrics =
                 new android.util.DisplayMetrics();
 
-        getWindowManager().getDefaultDisplay().getRealMetrics(metrics);
+        getWindowManager().getDefaultDisplay()
+                .getRealMetrics(metrics);
 
-        larguraOriginal = metrics.widthPixels;
-        alturaOriginal = metrics.heightPixels;
+        int w = metrics.widthPixels;
+        int h = metrics.heightPixels;
+
+        if (!preferencias.contains("largura_original")) {
+            preferencias.edit()
+                    .putInt("largura_original", w)
+                    .putInt("altura_original", h)
+                    .apply();
+        }
+
+        int originalW = preferencias.getInt(
+                "largura_original", w);
+        int originalH = preferencias.getInt(
+                "altura_original", h);
 
         LinearLayout layout = new LinearLayout(this);
         layout.setOrientation(LinearLayout.VERTICAL);
@@ -50,13 +68,15 @@ public class MainActivity extends Activity {
         titulo.setText("FF TELA MAX");
         titulo.setTextColor(Color.RED);
         titulo.setTextSize(30);
+        titulo.setGravity(Gravity.CENTER);
 
         status = new TextView(this);
         status.setTextColor(Color.WHITE);
         status.setTextSize(16);
         status.setGravity(Gravity.CENTER);
-        status.setText("Original: " + larguraOriginal + " x " + alturaOriginal);
-        status.setPadding(0, 25, 0, 25);
+        status.setPadding(0, 20, 0, 20);
+        status.setText("Original salva: " +
+                originalW + " x " + originalH);
 
         largura = new EditText(this);
         largura.setHint("LARGURA");
@@ -72,16 +92,34 @@ public class MainActivity extends Activity {
 
         Button verificar = new Button(this);
         verificar.setText("VERIFICAR SHIZUKU");
+
         verificar.setOnClickListener(v -> {
-            if (!rikka.shizuku.Shizuku.pingBinder()) {
+            if (!Shizuku.pingBinder()) {
                 status.setText("Shizuku não está em execução.");
-            } else if (rikka.shizuku.Shizuku.checkSelfPermission()
+            } else if (Shizuku.checkSelfPermission()
                     == PackageManager.PERMISSION_GRANTED) {
                 status.setText("Shizuku autorizado!");
             } else {
-                rikka.shizuku.Shizuku.requestPermission(
+                Shizuku.requestPermission(
                         CODIGO_AUTORIZACAO);
             }
+        });
+
+        Button consultar = new Button(this);
+        consultar.setText("CONSULTAR RESOLUÇÃO");
+
+        consultar.setOnClickListener(v -> {
+            android.util.DisplayMetrics atual =
+                    new android.util.DisplayMetrics();
+
+            getWindowManager().getDefaultDisplay()
+                    .getRealMetrics(atual);
+
+            status.setText("Atual: " +
+                    atual.widthPixels + " x " +
+                    atual.heightPixels +
+                    "\nOriginal salva: " +
+                    originalW + " x " + originalH);
         });
 
         Button aplicar = new Button(this);
@@ -92,21 +130,29 @@ public class MainActivity extends Activity {
         restaurar.setText("RESTAURAR ORIGINAL");
         restaurar.setEnabled(false);
 
+        TextView aviso = new TextView(this);
+        aviso.setTextColor(Color.LTGRAY);
+        aviso.setTextSize(12);
+        aviso.setGravity(Gravity.CENTER);
+        aviso.setText("Alterações de resolução ainda não estão ativadas.");
+
         layout.addView(titulo);
         layout.addView(status);
         layout.addView(largura);
         layout.addView(altura);
         layout.addView(verificar);
+        layout.addView(consultar);
         layout.addView(aplicar);
         layout.addView(restaurar);
+        layout.addView(aviso);
 
         setContentView(layout);
     }
 
     @Override
     protected void onDestroy() {
-        rikka.shizuku.Shizuku.removeRequestPermissionResultListener(
+        Shizuku.removeRequestPermissionResultListener(
                 resultadoPermissao);
         super.onDestroy();
     }
-}
+    }
