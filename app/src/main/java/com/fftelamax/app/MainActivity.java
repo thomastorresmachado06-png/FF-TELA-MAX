@@ -91,7 +91,7 @@ argumentos = new Shizuku.UserServiceArgs(
         .processNameSuffix("fftelamax")
         .daemon(false)
         .tag("FF_TELA_MAX_SERVICE")
-        .version(1);
+        .version(2);
 
         LinearLayout layout = new LinearLayout(this);
         layout.setOrientation(LinearLayout.VERTICAL);
