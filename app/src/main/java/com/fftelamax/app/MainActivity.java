@@ -84,14 +84,14 @@ public class MainActivity extends Activity {
                 "largura_original", w);
         int originalH = preferencias.getInt(
                 "altura_original", h);
-
-        argumentos = new Shizuku.UserServiceArgs(
-                new ComponentName(
-                        getPackageName(),
-                        ResolutionService.class.getName()))
-                .daemon(false)
-                .tag("FF_TELA_MAX_SERVICE")
-                .version(1);
+argumentos = new Shizuku.UserServiceArgs(
+        new ComponentName(
+                getPackageName(),
+                ResolutionService.class.getName()))
+        .processNameSuffix("fftelamax")
+        .daemon(false)
+        .tag("FF_TELA_MAX_SERVICE")
+        .version(1);
 
         LinearLayout layout = new LinearLayout(this);
         layout.setOrientation(LinearLayout.VERTICAL);
