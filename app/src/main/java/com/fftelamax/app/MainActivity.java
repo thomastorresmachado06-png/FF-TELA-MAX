@@ -13,6 +13,8 @@ public class MainActivity extends Activity {
     private static final int CODIGO_AUTORIZACAO = 100;
     private TextView status;
     private EditText largura, altura;
+    private int larguraOriginal;
+    private int alturaOriginal;
 
     private final rikka.shizuku.Shizuku.OnRequestPermissionResultListener
             resultadoPermissao = (codigo, resultado) -> {
@@ -30,6 +32,14 @@ public class MainActivity extends Activity {
         rikka.shizuku.Shizuku.addRequestPermissionResultListener(
                 resultadoPermissao);
 
+        android.util.DisplayMetrics metrics =
+                new android.util.DisplayMetrics();
+
+        getWindowManager().getDefaultDisplay().getRealMetrics(metrics);
+
+        larguraOriginal = metrics.widthPixels;
+        alturaOriginal = metrics.heightPixels;
+
         LinearLayout layout = new LinearLayout(this);
         layout.setOrientation(LinearLayout.VERTICAL);
         layout.setGravity(Gravity.CENTER);
@@ -40,13 +50,12 @@ public class MainActivity extends Activity {
         titulo.setText("FF TELA MAX");
         titulo.setTextColor(Color.RED);
         titulo.setTextSize(30);
-        titulo.setGravity(Gravity.CENTER);
 
         status = new TextView(this);
-        status.setText("Resolução atual: 1080 x 2400");
         status.setTextColor(Color.WHITE);
         status.setTextSize(16);
         status.setGravity(Gravity.CENTER);
+        status.setText("Original: " + larguraOriginal + " x " + alturaOriginal);
         status.setPadding(0, 25, 0, 25);
 
         largura = new EditText(this);
@@ -63,7 +72,6 @@ public class MainActivity extends Activity {
 
         Button verificar = new Button(this);
         verificar.setText("VERIFICAR SHIZUKU");
-
         verificar.setOnClickListener(v -> {
             if (!rikka.shizuku.Shizuku.pingBinder()) {
                 status.setText("Shizuku não está em execução.");
@@ -74,21 +82,6 @@ public class MainActivity extends Activity {
                 rikka.shizuku.Shizuku.requestPermission(
                         CODIGO_AUTORIZACAO);
             }
-        });
-
-        Button consultar = new Button(this);
-        consultar.setText("CONSULTAR RESOLUÇÃO");
-
-        consultar.setOnClickListener(v -> {
-            android.util.DisplayMetrics metrics =
-                    new android.util.DisplayMetrics();
-
-            getWindowManager().getDefaultDisplay()
-                    .getRealMetrics(metrics);
-
-            status.setText("Resolução atual: "
-                    + metrics.widthPixels + " x "
-                    + metrics.heightPixels);
         });
 
         Button aplicar = new Button(this);
@@ -104,7 +97,6 @@ public class MainActivity extends Activity {
         layout.addView(largura);
         layout.addView(altura);
         layout.addView(verificar);
-        layout.addView(consultar);
         layout.addView(aplicar);
         layout.addView(restaurar);
 
@@ -117,4 +109,4 @@ public class MainActivity extends Activity {
                 resultadoPermissao);
         super.onDestroy();
     }
-            }
+}
