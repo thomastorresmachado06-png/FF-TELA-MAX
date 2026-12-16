@@ -1,3 +1,4 @@
+
 package com.fftelamax.app;
 
 import android.app.Activity;
@@ -24,6 +25,7 @@ public class MainActivity extends Activity {
 
     private ICommandService servico;
     private boolean conectado = false;
+    private boolean conectando = false;
     private String acaoPendente = "consultar";
 
     private Shizuku.UserServiceArgs argumentos;
@@ -31,18 +33,26 @@ public class MainActivity extends Activity {
     private final Shizuku.OnRequestPermissionResultListener
             resultadoPermissao = (codigo, resultado) -> {
         if (codigo == CODIGO_AUTORIZACAO) {
-            status.setText(resultado == PackageManager.PERMISSION_GRANTED
-                    ? "Shizuku autorizado!"
-                    : "Autorização não concedida.");
+            if (resultado == PackageManager.PERMISSION_GRANTED) {
+                status.setText("Shizuku autorizado!");
+            } else {
+                status.setText("Autorização não concedida.");
+            }
         }
     };
 
     private final ServiceConnection conexao =
             new ServiceConnection() {
+
         @Override
         public void onServiceConnected(
                 ComponentName nome, IBinder binder) {
+
             servico = ICommandService.Stub.asInterface(binder);
+            conectado = true;
+            conectando = false;
+
+            status.setText("Serviço conectado!");
             executarAcao();
         }
 
@@ -50,6 +60,7 @@ public class MainActivity extends Activity {
         public void onServiceDisconnected(ComponentName nome) {
             servico = null;
             conectado = false;
+            conectando = false;
             status.setText("Serviço desconectado.");
         }
     };
@@ -84,14 +95,15 @@ public class MainActivity extends Activity {
                 "largura_original", w);
         int originalH = preferencias.getInt(
                 "altura_original", h);
-argumentos = new Shizuku.UserServiceArgs(
-        new ComponentName(
-                getPackageName(),
-                ResolutionService.class.getName()))
-        .processNameSuffix("fftelamax")
-        .daemon(false)
-        .tag("FF_TELA_MAX_SERVICE")
-        .version(2);
+
+        argumentos = new Shizuku.UserServiceArgs(
+                new ComponentName(
+                        getPackageName(),
+                        ResolutionService.class.getName()))
+                .processNameSuffix("fftelamax")
+                .daemon(false)
+                .tag("FF_TELA_MAX_SERVICE")
+                .version(2);
 
         LinearLayout layout = new LinearLayout(this);
         layout.setOrientation(LinearLayout.VERTICAL);
@@ -190,17 +202,20 @@ argumentos = new Shizuku.UserServiceArgs(
             return;
         }
 
-        if (conectado) {
+        if (conectando) {
             status.setText("Conectando ao serviço...");
             return;
         }
 
         try {
             status.setText("Conectando ao Shizuku...");
-            conectado = true;
+            conectando = true;
+
             Shizuku.bindUserService(argumentos, conexao);
+
         } catch (Exception e) {
             conectado = false;
+            conectando = false;
             status.setText("Erro ao conectar: " + e.getMessage());
         }
     }
@@ -219,13 +234,16 @@ argumentos = new Shizuku.UserServiceArgs(
                 status.setText(ok
                         ? "Resolução aplicada."
                         : "Não foi possível aplicar.");
+
             } else if ("restaurar".equals(acaoPendente)) {
                 boolean ok = servico.restoreResolution();
                 status.setText(ok
                         ? "Resolução padrão restaurada."
                         : "Não foi possível restaurar.");
+
             } else {
                 int resultado = servico.getStatus();
+
                 android.util.DisplayMetrics atual =
                         new android.util.DisplayMetrics();
 
@@ -237,8 +255,10 @@ argumentos = new Shizuku.UserServiceArgs(
                         "\nAtual: " + atual.widthPixels +
                         " x " + atual.heightPixels);
             }
+
         } catch (NumberFormatException e) {
             status.setText("Digite largura e altura válidas.");
+
         } catch (RemoteException e) {
             status.setText("Erro de comunicação com o serviço.");
         }
@@ -249,11 +269,12 @@ argumentos = new Shizuku.UserServiceArgs(
         Shizuku.removeRequestPermissionResultListener(
                 resultadoPermissao);
 
-        if (conectado) {
+        if (conectado || conectando) {
             Shizuku.unbindUserService(
                     argumentos, conexao, false);
         }
 
         super.onDestroy();
     }
-                          }
+            }
+                               
