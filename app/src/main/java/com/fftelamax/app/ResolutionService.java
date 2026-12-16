@@ -1,6 +1,7 @@
 package com.fftelamax.app;
 
-import android.os.RemoteException;
+import android.content.Context;
+import android.os.IBinder;
 
 public class ResolutionService extends ICommandService.Stub {
 
@@ -17,15 +18,17 @@ public class ResolutionService extends ICommandService.Stub {
         }
     }
 
+    public IBinder onBind() {
+        return this;
+    }
+
     @Override
-    public int getStatus() throws RemoteException {
+    public int getStatus() {
         return executar("wm size") ? 1 : 0;
     }
 
     @Override
-    public boolean applyResolution(int width, int height)
-            throws RemoteException {
-
+    public boolean applyResolution(int width, int height) {
         if (width < 320 || width > 3000 ||
             height < 480 || height > 5000) {
             return false;
@@ -35,7 +38,7 @@ public class ResolutionService extends ICommandService.Stub {
     }
 
     @Override
-    public boolean restoreResolution() throws RemoteException {
+    public boolean restoreResolution() {
         return executar("wm size reset");
     }
 }
