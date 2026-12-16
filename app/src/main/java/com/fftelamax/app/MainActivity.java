@@ -1,3 +1,4 @@
+
 package com.fftelamax.app;
 
 import android.app.Activity;
@@ -7,8 +8,6 @@ import android.graphics.Color;
 import android.view.Gravity;
 import android.widget.*;
 import rikka.shizuku.Shizuku;
-import java.io.BufferedReader;
-import java.io.InputStreamReader;
 
 public class MainActivity extends Activity {
 
@@ -40,10 +39,13 @@ public class MainActivity extends Activity {
         titulo.setText("FF TELA MAX");
         titulo.setTextColor(Color.RED);
         titulo.setTextSize(30);
+        titulo.setGravity(Gravity.CENTER);
 
         status = new TextView(this);
+        status.setText("Verifique o Shizuku.");
         status.setTextColor(Color.WHITE);
         status.setTextSize(16);
+        status.setGravity(Gravity.CENTER);
         status.setPadding(0, 30, 0, 30);
 
         Button verificar = new Button(this);
@@ -56,12 +58,13 @@ public class MainActivity extends Activity {
                     == PackageManager.PERMISSION_GRANTED) {
                 status.setText("Shizuku autorizado!");
             } else {
+                status.setText("Solicitando autorização...");
                 Shizuku.requestPermission(CODIGO_AUTORIZACAO);
             }
         });
 
         Button consultar = new Button(this);
-        consultar.setText("CONSULTAR RESOLUÇÃO ORIGINAL");
+        consultar.setText("CONSULTAR RESOLUÇÃO");
 
         consultar.setOnClickListener(v -> {
             if (!Shizuku.pingBinder()
@@ -71,39 +74,16 @@ public class MainActivity extends Activity {
                 return;
             }
 
-            status.setText("Consultando resolução...");
+            android.util.DisplayMetrics metrics =
+                    new android.util.DisplayMetrics();
 
-            new Thread(() -> {
-                String resultado;
+            getWindowManager().getDefaultDisplay()
+                    .getRealMetrics(metrics);
 
-                try {
-                    Process processo = Shizuku.newProcess(
-                            new String[]{"wm", "size"}, null, null);
-
-                    BufferedReader leitor = new BufferedReader(
-                            new InputStreamReader(processo.getInputStream()));
-
-                    StringBuilder saida = new StringBuilder();
-                    String linha;
-
-                    while ((linha = leitor.readLine()) != null) {
-                        saida.append(linha).append("\n");
-                    }
-
-                    processo.waitFor();
-                    resultado = saida.toString();
-
-                    if (resultado.trim().isEmpty()) {
-                        resultado = "Não foi possível consultar.";
-                    }
-
-                } catch (Exception e) {
-                    resultado = "Erro ao consultar resolução.";
-                }
-
-                final String mensagem = resultado;
-                runOnUiThread(() -> status.setText(mensagem));
-            }).start();
+            status.setText("Resolução atual: "
+                    + metrics.widthPixels + " x "
+                    + metrics.heightPixels
+                    + "\nNenhuma configuração foi alterada.");
         });
 
         layout.addView(titulo);
