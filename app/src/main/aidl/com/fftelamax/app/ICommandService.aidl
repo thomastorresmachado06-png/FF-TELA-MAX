@@ -1,5 +1,7 @@
 package com.fftelamax.app;
 
 interface ICommandService {
-    String execute(String command);
+    int getStatus();
+    boolean applyResolution(int width, int height);
+    boolean restoreResolution();
 }
