@@ -12,6 +12,8 @@ import android.content.SharedPreferences;
 import android.graphics.Color;
 import android.view.Gravity;
 import android.widget.*;
+import android.os.Handler;
+import android.os.Looper;
 
 import rikka.shizuku.Shizuku;
 
@@ -29,12 +31,23 @@ public class MainActivity extends Activity {
     private String acaoPendente = "consultar";
 
     private Shizuku.UserServiceArgs argumentos;
+    private final Handler handler = new Handler(Looper.getMainLooper());
+
+    private final Runnable verificarConexao = () -> {
+        if (conectando && servico == null) {
+            conectando = false;
+            status.setText(
+                "Não foi possível iniciar o serviço. " +
+                "Confira se o Shizuku está ativo e autorizado."
+            );
+        }
+    };
 
     private final Shizuku.OnRequestPermissionResultListener
             resultadoPermissao = (codigo, resultado) -> {
         if (codigo == CODIGO_AUTORIZACAO) {
             if (resultado == PackageManager.PERMISSION_GRANTED) {
-                status.setText("Shizuku autorizado!");
+                status.setText("Shizuku autorizado! Consulte a resolução.");
             } else {
                 status.setText("Autorização não concedida.");
             }
@@ -51,6 +64,7 @@ public class MainActivity extends Activity {
             servico = ICommandService.Stub.asInterface(binder);
             conectado = true;
             conectando = false;
+            handler.removeCallbacks(verificarConexao);
 
             status.setText("Serviço conectado!");
             executarAcao();
@@ -61,6 +75,7 @@ public class MainActivity extends Activity {
             servico = null;
             conectado = false;
             conectando = false;
+            handler.removeCallbacks(verificarConexao);
             status.setText("Serviço desconectado.");
         }
     };
@@ -103,7 +118,7 @@ public class MainActivity extends Activity {
                 .processNameSuffix("fftelamax")
                 .daemon(false)
                 .tag("FF_TELA_MAX_SERVICE")
-                .version(2);
+                .version(3);
 
         LinearLayout layout = new LinearLayout(this);
         layout.setOrientation(LinearLayout.VERTICAL);
@@ -203,15 +218,18 @@ public class MainActivity extends Activity {
         }
 
         if (conectando) {
-            status.setText("Conectando ao serviço...");
+            status.setText("Aguardando conexão com o serviço...");
             return;
         }
 
         try {
-            status.setText("Conectando ao Shizuku...");
+            status.setText("Solicitando conexão ao Shizuku...");
             conectando = true;
 
             Shizuku.bindUserService(argumentos, conexao);
+
+            handler.removeCallbacks(verificarConexao);
+            handler.postDelayed(verificarConexao, 15000);
 
         } catch (Exception e) {
             conectado = false;
@@ -226,9 +244,9 @@ public class MainActivity extends Activity {
         try {
             if ("aplicar".equals(acaoPendente)) {
                 int w = Integer.parseInt(
-                        largura.getText().toString());
+                        largura.getText().toString().trim());
                 int h = Integer.parseInt(
-                        altura.getText().toString());
+                        altura.getText().toString().trim());
 
                 boolean ok = servico.applyResolution(w, h);
                 status.setText(ok
@@ -238,7 +256,7 @@ public class MainActivity extends Activity {
             } else if ("restaurar".equals(acaoPendente)) {
                 boolean ok = servico.restoreResolution();
                 status.setText(ok
-                        ? "Resolução padrão restaurada."
+                        ? "Comando de restauração executado."
                         : "Não foi possível restaurar.");
 
             } else {
@@ -269,6 +287,8 @@ public class MainActivity extends Activity {
         Shizuku.removeRequestPermissionResultListener(
                 resultadoPermissao);
 
+        handler.removeCallbacks(verificarConexao);
+
         if (conectado || conectando) {
             Shizuku.unbindUserService(
                     argumentos, conexao, false);
@@ -276,5 +296,4 @@ public class MainActivity extends Activity {
 
         super.onDestroy();
     }
-            }
-                               
+                }
