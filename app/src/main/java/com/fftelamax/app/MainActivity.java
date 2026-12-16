@@ -7,14 +7,14 @@ import android.content.pm.PackageManager;
 import android.graphics.Color;
 import android.view.Gravity;
 import android.widget.*;
-import rikka.shizuku.Shizuku;
 
 public class MainActivity extends Activity {
 
     private static final int CODIGO_AUTORIZACAO = 100;
     private TextView status;
+    private EditText largura, altura;
 
-    private final Shizuku.OnRequestPermissionResultListener
+    private final rikka.shizuku.Shizuku.OnRequestPermissionResultListener
             resultadoPermissao = (codigo, resultado) -> {
         if (codigo == CODIGO_AUTORIZACAO) {
             status.setText(resultado == PackageManager.PERMISSION_GRANTED
@@ -27,7 +27,8 @@ public class MainActivity extends Activity {
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
 
-        Shizuku.addRequestPermissionResultListener(resultadoPermissao);
+        rikka.shizuku.Shizuku.addRequestPermissionResultListener(
+                resultadoPermissao);
 
         LinearLayout layout = new LinearLayout(this);
         layout.setOrientation(LinearLayout.VERTICAL);
@@ -42,24 +43,36 @@ public class MainActivity extends Activity {
         titulo.setGravity(Gravity.CENTER);
 
         status = new TextView(this);
-        status.setText("Verifique o Shizuku.");
+        status.setText("Resolução atual: 1080 x 2400");
         status.setTextColor(Color.WHITE);
         status.setTextSize(16);
         status.setGravity(Gravity.CENTER);
-        status.setPadding(0, 30, 0, 30);
+        status.setPadding(0, 25, 0, 25);
+
+        largura = new EditText(this);
+        largura.setHint("LARGURA");
+        largura.setInputType(2);
+        largura.setTextColor(Color.WHITE);
+        largura.setHintTextColor(Color.GRAY);
+
+        altura = new EditText(this);
+        altura.setHint("ALTURA");
+        altura.setInputType(2);
+        altura.setTextColor(Color.WHITE);
+        altura.setHintTextColor(Color.GRAY);
 
         Button verificar = new Button(this);
         verificar.setText("VERIFICAR SHIZUKU");
 
         verificar.setOnClickListener(v -> {
-            if (!Shizuku.pingBinder()) {
+            if (!rikka.shizuku.Shizuku.pingBinder()) {
                 status.setText("Shizuku não está em execução.");
-            } else if (Shizuku.checkSelfPermission()
+            } else if (rikka.shizuku.Shizuku.checkSelfPermission()
                     == PackageManager.PERMISSION_GRANTED) {
                 status.setText("Shizuku autorizado!");
             } else {
-                status.setText("Solicitando autorização...");
-                Shizuku.requestPermission(CODIGO_AUTORIZACAO);
+                rikka.shizuku.Shizuku.requestPermission(
+                        CODIGO_AUTORIZACAO);
             }
         });
 
@@ -67,13 +80,6 @@ public class MainActivity extends Activity {
         consultar.setText("CONSULTAR RESOLUÇÃO");
 
         consultar.setOnClickListener(v -> {
-            if (!Shizuku.pingBinder()
-                    || Shizuku.checkSelfPermission()
-                    != PackageManager.PERMISSION_GRANTED) {
-                status.setText("Autorize o Shizuku primeiro.");
-                return;
-            }
-
             android.util.DisplayMetrics metrics =
                     new android.util.DisplayMetrics();
 
@@ -82,21 +88,33 @@ public class MainActivity extends Activity {
 
             status.setText("Resolução atual: "
                     + metrics.widthPixels + " x "
-                    + metrics.heightPixels
-                    + "\nNenhuma configuração foi alterada.");
+                    + metrics.heightPixels);
         });
+
+        Button aplicar = new Button(this);
+        aplicar.setText("APLICAR");
+        aplicar.setEnabled(false);
+
+        Button restaurar = new Button(this);
+        restaurar.setText("RESTAURAR ORIGINAL");
+        restaurar.setEnabled(false);
 
         layout.addView(titulo);
         layout.addView(status);
+        layout.addView(largura);
+        layout.addView(altura);
         layout.addView(verificar);
         layout.addView(consultar);
+        layout.addView(aplicar);
+        layout.addView(restaurar);
 
         setContentView(layout);
     }
 
     @Override
     protected void onDestroy() {
-        Shizuku.removeRequestPermissionResultListener(resultadoPermissao);
+        rikka.shizuku.Shizuku.removeRequestPermissionResultListener(
+                resultadoPermissao);
         super.onDestroy();
     }
-}
+            }
