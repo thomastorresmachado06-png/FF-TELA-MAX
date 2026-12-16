@@ -2,8 +2,19 @@ package com.fftelamax.app;
 
 import android.content.Context;
 import android.os.IBinder;
+import android.util.Log;
 
 public class ResolutionService extends ICommandService.Stub {
+
+    private static final String TAG = "FF_TELA_MAX";
+
+    public ResolutionService() {
+        Log.i(TAG, "Serviço iniciado pelo Shizuku.");
+    }
+
+    public ResolutionService(Context context) {
+        Log.i(TAG, "Serviço iniciado com Context.");
+    }
 
     private boolean executar(String comando) {
         try {
@@ -14,12 +25,9 @@ public class ResolutionService extends ICommandService.Stub {
             return processo.waitFor() == 0;
 
         } catch (Exception e) {
+            Log.e(TAG, "Erro ao executar comando", e);
             return false;
         }
-    }
-
-    public IBinder onBind() {
-        return this;
     }
 
     @Override
@@ -42,3 +50,4 @@ public class ResolutionService extends ICommandService.Stub {
         return executar("wm size reset");
     }
 }
+
