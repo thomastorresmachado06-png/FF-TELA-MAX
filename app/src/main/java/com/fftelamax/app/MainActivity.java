@@ -1,4 +1,3 @@
-
 package com.fftelamax.app;
 
 import android.app.Activity;
@@ -7,11 +6,16 @@ import android.os.IBinder;
 import android.os.RemoteException;
 import android.content.ComponentName;
 import android.content.ServiceConnection;
-import android.content.pm.PackageManager;
 import android.content.SharedPreferences;
 import android.graphics.Color;
 import android.view.Gravity;
-import android.widget.*;
+import android.view.View;
+import android.widget.Button;
+import android.widget.EditText;
+import android.widget.LinearLayout;
+import android.widget.ScrollView;
+import android.widget.TextView;
+import android.util.DisplayMetrics;
 import android.os.Handler;
 import android.os.Looper;
 
@@ -19,42 +23,54 @@ import rikka.shizuku.Shizuku;
 
 public class MainActivity extends Activity {
 
-    private static final int CODIGO_AUTORIZACAO = 100;
+    private static final int CODIGO_AUTORIZACAO = 1001;
 
     private TextView status;
-    private EditText largura, altura;
-    private SharedPreferences preferencias;
+    private EditText campoLargura;
+    private EditText campoAltura;
 
     private ICommandService servico;
+
     private boolean conectando = false;
     private boolean vinculacaoSolicitada = false;
-    private String acaoPendente = "consultar";
 
     private int larguraOriginal;
     private int alturaOriginal;
+
+    private String acaoPendente = "consultar";
+
+    private SharedPreferences preferencias;
 
     private Shizuku.UserServiceArgs argumentos;
 
     private final Handler handler =
             new Handler(Looper.getMainLooper());
 
-    private final Runnable timeout = () -> {
+    private final Runnable tempoLimite = () -> {
         if (conectando && servico == null) {
             conectando = false;
             status.setText(
-                "Tempo esgotado. Não foi possível conectar ao serviço."
+                    "Tempo esgotado. Verifique se o Shizuku está ativo."
             );
+
+            if (vinculacaoSolicitada) {
+                Shizuku.unbindUserService(
+                        argumentos, conexao, true
+                );
+                vinculacaoSolicitada = false;
+            }
         }
     };
 
     private final Shizuku.OnRequestPermissionResultListener
-            resultadoPermissao = (codigo, resultado) -> {
+            listenerPermissao = (codigo, resultado) -> {
+
         if (codigo == CODIGO_AUTORIZACAO) {
-            status.setText(
-                resultado == PackageManager.PERMISSION_GRANTED
-                ? "Shizuku autorizado!"
-                : "Autorização não concedida."
-            );
+            if (resultado == PackageManager.PERMISSION_GRANTED) {
+                iniciarServico();
+            } else {
+                status.setText("Permissão do Shizuku não concedida.");
+            }
         }
     };
 
@@ -66,10 +82,14 @@ public class MainActivity extends Activity {
                 ComponentName nome, IBinder binder) {
 
             servico = ICommandService.Stub.asInterface(binder);
+
             conectando = false;
-            handler.removeCallbacks(timeout);
+            vinculacaoSolicitada = true;
+
+            handler.removeCallbacks(tempoLimite);
 
             status.setText("Serviço conectado!");
+
             executarAcao();
         }
 
@@ -77,147 +97,159 @@ public class MainActivity extends Activity {
         public void onServiceDisconnected(ComponentName nome) {
             servico = null;
             conectando = false;
-            status.setText("Serviço desconectado.");
+            vinculacaoSolicitada = false;
+
+            handler.removeCallbacks(tempoLimite);
+
+            status.setText("Conexão com o serviço perdida.");
         }
     };
 
     @Override
-    protected void onCreate(Bundle savedInstanceState) {
-        super.onCreate(savedInstanceState);
+    protected void onCreate(Bundle estado) {
+        super.onCreate(estado);
 
         preferencias = getSharedPreferences(
-                "FF_TELA_MAX", MODE_PRIVATE);
+                "FF_TELA_MAX", MODE_PRIVATE
+        );
 
-        android.util.DisplayMetrics metrics =
-                new android.util.DisplayMetrics();
-
+        DisplayMetrics metricas = new DisplayMetrics();
         getWindowManager().getDefaultDisplay()
-                .getRealMetrics(metrics);
-
-        if (!preferencias.contains("largura_original")) {
-            preferencias.edit()
-                    .putInt("largura_original", metrics.widthPixels)
-                    .putInt("altura_original", metrics.heightPixels)
-                    .apply();
-        }
+                .getRealMetrics(metricas);
 
         larguraOriginal = preferencias.getInt(
-                "largura_original", metrics.widthPixels);
+                "largura_original", metricas.widthPixels
+        );
 
         alturaOriginal = preferencias.getInt(
-                "altura_original", metrics.heightPixels);
+                "altura_original", metricas.heightPixels
+        );
+
+        preferencias.edit()
+                .putInt("largura_original", larguraOriginal)
+                .putInt("altura_original", alturaOriginal)
+                .apply();
 
         argumentos = new Shizuku.UserServiceArgs(
                 new ComponentName(
                         getPackageName(),
-                        ResolutionService.class.getName()))
+                        ResolutionService.class.getName()
+                )
+        )
                 .processNameSuffix("fftelamax")
                 .daemon(false)
                 .tag("FF_TELA_MAX_SERVICE")
                 .version(5);
 
         Shizuku.addRequestPermissionResultListener(
-                resultadoPermissao);
+                listenerPermissao
+        );
 
         criarInterface();
     }
 
     private void criarInterface() {
+
         LinearLayout layout = new LinearLayout(this);
         layout.setOrientation(LinearLayout.VERTICAL);
-        layout.setGravity(Gravity.CENTER);
-        layout.setPadding(30, 30, 30, 30);
-        layout.setBackgroundColor(Color.rgb(15, 15, 15));
+        layout.setPadding(35, 35, 35, 35);
+        layout.setBackgroundColor(Color.rgb(18, 18, 18));
 
         TextView titulo = new TextView(this);
         titulo.setText("FF TELA MAX");
-        titulo.setTextColor(Color.RED);
-        titulo.setTextSize(30);
+        titulo.setTextColor(Color.WHITE);
+        titulo.setTextSize(27);
         titulo.setGravity(Gravity.CENTER);
+        layout.addView(titulo);
 
         status = new TextView(this);
-        status.setTextColor(Color.WHITE);
-        status.setTextSize(16);
-        status.setGravity(Gravity.CENTER);
-        status.setPadding(0, 20, 0, 20);
-        status.setText("Original salva: " +
-                larguraOriginal + " x " + alturaOriginal);
-
-        largura = new EditText(this);
-        largura.setHint("LARGURA");
-        largura.setInputType(2);
-        largura.setTextColor(Color.WHITE);
-        largura.setHintTextColor(Color.GRAY);
-
-        altura = new EditText(this);
-        altura.setHint("ALTURA");
-        altura.setInputType(2);
-        altura.setTextColor(Color.WHITE);
-        altura.setHintTextColor(Color.GRAY);
-
-        Button verificar = new Button(this);
-        verificar.setText("VERIFICAR SHIZUKU");
-        verificar.setOnClickListener(v -> verificarShizuku());
-
-        Button consultar = new Button(this);
-        consultar.setText("CONSULTAR RESOLUÇÃO");
-        consultar.setOnClickListener(
-                v -> iniciarServico("consultar"));
-
-        Button aplicar = new Button(this);
-        aplicar.setText("APLICAR");
-        aplicar.setOnClickListener(
-                v -> iniciarServico("aplicar"));
-
-        Button restaurar = new Button(this);
-        restaurar.setText("RESTAURAR ORIGINAL");
-        restaurar.setOnClickListener(
-                v -> iniciarServico("restaurar"));
-
-        TextView aviso = new TextView(this);
-        aviso.setTextColor(Color.LTGRAY);
-        aviso.setTextSize(12);
-        aviso.setGravity(Gravity.CENTER);
-        aviso.setText(
-                "A resolução altera a tela inteira do Android.");
-
-        layout.addView(titulo);
+        status.setText("Original salva: "
+                + larguraOriginal + " x " + alturaOriginal);
+        status.setTextColor(Color.GREEN);
+        status.setTextSize(15);
+        status.setPadding(0, 30, 0, 25);
         layout.addView(status);
-        layout.addView(largura);
-        layout.addView(altura);
-        layout.addView(verificar);
-        layout.addView(consultar);
-        layout.addView(aplicar);
-        layout.addView(restaurar);
-        layout.addView(aviso);
 
-        setContentView(layout);
+        campoLargura = new EditText(this);
+        campoLargura.setSingleLine(true);
+        campoLargura.setHint("Largura");
+        campoLargura.setInputType(2);
+        campoLargura.setTextColor(Color.WHITE);
+        campoLargura.setHintTextColor(Color.GRAY);
+        campoLargura.setText("720");
+        layout.addView(campoLargura);
+
+        campoAltura = new EditText(this);
+        campoAltura.setSingleLine(true);
+        campoAltura.setHint("Altura");
+        campoAltura.setInputType(2);
+        campoAltura.setTextColor(Color.WHITE);
+        campoAltura.setHintTextColor(Color.GRAY);
+        campoAltura.setText("1600");
+        layout.addView(campoAltura);
+
+        adicionarBotao(layout, "VERIFICAR SHIZUKU", () -> {
+            if (Shizuku.pingBinder()) {
+                status.setText("Shizuku está em execução.");
+            } else {
+                status.setText("Shizuku não está em execução.");
+            }
+        });
+
+        adicionarBotao(layout, "CONSULTAR RESOLUÇÃO", () -> {
+            acaoPendente = "consultar";
+            iniciarServico();
+        });
+
+        adicionarBotao(layout, "APLICAR", () -> {
+            acaoPendente = "aplicar";
+            iniciarServico();
+        });
+
+        adicionarBotao(layout, "RESTAURAR ORIGINAL", () -> {
+            acaoPendente = "restaurar";
+            iniciarServico();
+        });
+
+        ScrollView rolagem = new ScrollView(this);
+        rolagem.addView(layout);
+
+        setContentView(rolagem);
     }
 
-    private void verificarShizuku() {
+    private void adicionarBotao(
+            LinearLayout layout,
+            String texto,
+            Runnable acao) {
+
+        Button botao = new Button(this);
+        botao.setText(texto);
+
+        botao.setOnClickListener(v -> acao.run());
+
+        LinearLayout.LayoutParams parametros =
+                new LinearLayout.LayoutParams(
+                        LinearLayout.LayoutParams.MATCH_PARENT,
+                        LinearLayout.LayoutParams.WRAP_CONTENT
+                );
+
+        parametros.setMargins(0, 12, 0, 0);
+
+        layout.addView(botao, parametros);
+    }
+
+    private void iniciarServico() {
+
         if (!Shizuku.pingBinder()) {
             status.setText("Shizuku não está em execução.");
             return;
         }
 
         if (Shizuku.checkSelfPermission()
-                == PackageManager.PERMISSION_GRANTED) {
-            status.setText("Shizuku autorizado!");
-        } else {
-            Shizuku.requestPermission(CODIGO_AUTORIZACAO);
-        }
-    }
-
-    private void iniciarServico(String acao) {
-        acaoPendente = acao;
-
-        if (!Shizuku.pingBinder()) {
-            status.setText("Inicie o Shizuku primeiro.");
-            return;
-        }
-
-        if (Shizuku.checkSelfPermission()
                 != PackageManager.PERMISSION_GRANTED) {
+
+            status.setText("Solicitando autorização...");
+
             Shizuku.requestPermission(CODIGO_AUTORIZACAO);
             return;
         }
@@ -233,82 +265,99 @@ public class MainActivity extends Activity {
         }
 
         try {
-            status.setText("Solicitando conexão ao Shizuku...");
             conectando = true;
-            vinculacaoSolicitada = true;
+
+            status.setText("Conectando ao serviço...");
 
             Shizuku.bindUserService(argumentos, conexao);
 
-            handler.removeCallbacks(timeout);
-            handler.postDelayed(timeout, 15000);
+            vinculacaoSolicitada = true;
+
+            handler.removeCallbacks(tempoLimite);
+            handler.postDelayed(tempoLimite, 15000);
 
         } catch (Exception e) {
             conectando = false;
-            vinculacaoSolicitada = false;
-            status.setText("Erro ao conectar: " + e.getMessage());
+            status.setText("Erro ao iniciar serviço: "
+                    + e.getMessage());
         }
     }
 
     private void executarAcao() {
-        if (servico == null) return;
+
+        if (servico == null) {
+            status.setText("Serviço ainda não conectado.");
+            return;
+        }
 
         try {
             if ("aplicar".equals(acaoPendente)) {
-                int w = Integer.parseInt(
-                        largura.getText().toString().trim());
 
-                int h = Integer.parseInt(
-                        altura.getText().toString().trim());
+                int largura = Integer.parseInt(
+                        campoLargura.getText().toString()
+                );
 
-                boolean ok = servico.applyResolution(w, h);
+                int altura = Integer.parseInt(
+                        campoAltura.getText().toString()
+                );
 
-                status.setText(ok
-                        ? "Resolução aplicada."
+                if (largura < 320 || altura < 480) {
+                    status.setText("Resolução inválida.");
+                    return;
+                }
+
+                boolean sucesso =
+                        servico.applyResolution(largura, altura);
+
+                status.setText(sucesso
+                        ? "Comando enviado. Confira a tela."
                         : "Não foi possível aplicar.");
 
             } else if ("restaurar".equals(acaoPendente)) {
-                boolean ok = servico.restoreResolution(
-                        larguraOriginal, alturaOriginal);
 
-                status.setText(ok
-                        ? "Resolução original restaurada."
-                        : "Não foi possível restaurar.");
+                boolean sucesso = servico.restoreResolution(
+                        larguraOriginal, alturaOriginal
+                );
+
+                status.setText(sucesso
+                        ? "Restauração solicitada."
+                        : "Falha ao restaurar.");
 
             } else {
+
                 int resultado = servico.getStatus();
 
-                android.util.DisplayMetrics atual =
-                        new android.util.DisplayMetrics();
-
-                getWindowManager().getDefaultDisplay()
-                        .getRealMetrics(atual);
-
-                status.setText("Serviço: " +
-                        (resultado == 1 ? "conectado" : "erro") +
-                        "\nAtual: " + atual.widthPixels +
-                        " x " + atual.heightPixels);
+                status.setText(resultado == 1
+                        ? "Serviço respondeu. Original salva: "
+                            + larguraOriginal + " x " + alturaOriginal
+                        : "Falha ao consultar o serviço.");
             }
 
         } catch (NumberFormatException e) {
-            status.setText("Digite largura e altura válidas.");
+            status.setText("Digite números válidos.");
 
         } catch (RemoteException e) {
+            servico = null;
             status.setText("Erro de comunicação com o serviço.");
         }
     }
 
     @Override
     protected void onDestroy() {
-        Shizuku.removeRequestPermissionResultListener(
-                resultadoPermissao);
+        super.onDestroy();
 
-        handler.removeCallbacks(timeout);
+        handler.removeCallbacks(tempoLimite);
+
+        Shizuku.removeRequestPermissionResultListener(
+                listenerPermissao
+        );
 
         if (vinculacaoSolicitada) {
             Shizuku.unbindUserService(
-                    argumentos, conexao, true);
+                    argumentos, conexao, true
+            );
         }
 
-        super.onDestroy();
+        servico = null;
     }
-            }
+                                     }
