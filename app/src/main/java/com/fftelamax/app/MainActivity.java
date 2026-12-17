@@ -20,7 +20,6 @@ import rikka.shizuku.Shizuku;
 public class MainActivity extends Activity {
 
     private static final int CODIGO_AUTORIZACAO = 100;
-    private static final String PREFS = "FF_TELA_MAX";
 
     private TextView status;
     private EditText largura, altura;
@@ -28,10 +27,13 @@ public class MainActivity extends Activity {
 
     private ICommandService servico;
     private boolean conectando = false;
+    private boolean vinculacaoSolicitada = false;
     private String acaoPendente = "consultar";
 
     private int larguraOriginal;
     private int alturaOriginal;
+
+    private Shizuku.UserServiceArgs argumentos;
 
     private final Handler handler =
             new Handler(Looper.getMainLooper());
@@ -40,8 +42,7 @@ public class MainActivity extends Activity {
         if (conectando && servico == null) {
             conectando = false;
             status.setText(
-                "Tempo esgotado ao iniciar o serviço. " +
-                "Verifique o Shizuku."
+                "Tempo esgotado. Não foi possível conectar ao serviço."
             );
         }
     };
@@ -49,11 +50,11 @@ public class MainActivity extends Activity {
     private final Shizuku.OnRequestPermissionResultListener
             resultadoPermissao = (codigo, resultado) -> {
         if (codigo == CODIGO_AUTORIZACAO) {
-            if (resultado == PackageManager.PERMISSION_GRANTED) {
-                status.setText("Shizuku autorizado!");
-            } else {
-                status.setText("Autorização não concedida.");
-            }
+            status.setText(
+                resultado == PackageManager.PERMISSION_GRANTED
+                ? "Shizuku autorizado!"
+                : "Autorização não concedida."
+            );
         }
     };
 
@@ -76,7 +77,6 @@ public class MainActivity extends Activity {
         public void onServiceDisconnected(ComponentName nome) {
             servico = null;
             conectando = false;
-            handler.removeCallbacks(timeout);
             status.setText("Serviço desconectado.");
         }
     };
@@ -85,7 +85,8 @@ public class MainActivity extends Activity {
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
 
-        preferencias = getSharedPreferences(PREFS, MODE_PRIVATE);
+        preferencias = getSharedPreferences(
+                "FF_TELA_MAX", MODE_PRIVATE);
 
         android.util.DisplayMetrics metrics =
                 new android.util.DisplayMetrics();
@@ -93,32 +94,30 @@ public class MainActivity extends Activity {
         getWindowManager().getDefaultDisplay()
                 .getRealMetrics(metrics);
 
+        if (!preferencias.contains("largura_original")) {
+            preferencias.edit()
+                    .putInt("largura_original", metrics.widthPixels)
+                    .putInt("altura_original", metrics.heightPixels)
+                    .apply();
+        }
+
         larguraOriginal = preferencias.getInt(
                 "largura_original", metrics.widthPixels);
 
         alturaOriginal = preferencias.getInt(
                 "altura_original", metrics.heightPixels);
 
-        if (!preferencias.contains("largura_original")) {
-            preferencias.edit()
-                    .putInt("largura_original", larguraOriginal)
-                    .putInt("altura_original", alturaOriginal)
-                    .apply();
-        }
+        argumentos = new Shizuku.UserServiceArgs(
+                new ComponentName(
+                        getPackageName(),
+                        ResolutionService.class.getName()))
+                .processNameSuffix("fftelamax")
+                .daemon(false)
+                .tag("FF_TELA_MAX_SERVICE")
+                .version(5);
 
         Shizuku.addRequestPermissionResultListener(
                 resultadoPermissao);
-
-        Shizuku.UserServiceArgs argumentos =
-                new Shizuku.UserServiceArgs(
-                    new ComponentName(
-                        getPackageName(),
-                        ResolutionService.class.getName()
-                    ))
-                    .processNameSuffix("fftelamax")
-                    .daemon(false)
-                    .tag("FF_TELA_MAX_SERVICE")
-                    .version(4);
 
         criarInterface();
     }
@@ -162,23 +161,25 @@ public class MainActivity extends Activity {
 
         Button consultar = new Button(this);
         consultar.setText("CONSULTAR RESOLUÇÃO");
-        consultar.setOnClickListener(v -> iniciarServico("consultar"));
+        consultar.setOnClickListener(
+                v -> iniciarServico("consultar"));
 
         Button aplicar = new Button(this);
         aplicar.setText("APLICAR");
-        aplicar.setOnClickListener(v -> iniciarServico("aplicar"));
+        aplicar.setOnClickListener(
+                v -> iniciarServico("aplicar"));
 
         Button restaurar = new Button(this);
         restaurar.setText("RESTAURAR ORIGINAL");
-        restaurar.setOnClickListener(v -> iniciarServico("restaurar"));
+        restaurar.setOnClickListener(
+                v -> iniciarServico("restaurar"));
 
         TextView aviso = new TextView(this);
         aviso.setTextColor(Color.LTGRAY);
         aviso.setTextSize(12);
         aviso.setGravity(Gravity.CENTER);
         aviso.setText(
-            "A resolução altera a tela inteira do Android."
-        );
+                "A resolução altera a tela inteira do Android.");
 
         layout.addView(titulo);
         layout.addView(status);
@@ -234,17 +235,7 @@ public class MainActivity extends Activity {
         try {
             status.setText("Solicitando conexão ao Shizuku...");
             conectando = true;
-
-            Shizuku.UserServiceArgs argumentos =
-                    new Shizuku.UserServiceArgs(
-                        new ComponentName(
-                            getPackageName(),
-                            ResolutionService.class.getName()
-                        ))
-                        .processNameSuffix("fftelamax")
-                        .daemon(false)
-                        .tag("FF_TELA_MAX_SERVICE")
-                        .version(4);
+            vinculacaoSolicitada = true;
 
             Shizuku.bindUserService(argumentos, conexao);
 
@@ -253,9 +244,8 @@ public class MainActivity extends Activity {
 
         } catch (Exception e) {
             conectando = false;
-            status.setText(
-                "Erro ao conectar: " + e.getMessage()
-            );
+            vinculacaoSolicitada = false;
+            status.setText("Erro ao conectar: " + e.getMessage());
         }
     }
 
@@ -265,25 +255,24 @@ public class MainActivity extends Activity {
         try {
             if ("aplicar".equals(acaoPendente)) {
                 int w = Integer.parseInt(
-                    largura.getText().toString().trim());
+                        largura.getText().toString().trim());
 
                 int h = Integer.parseInt(
-                    altura.getText().toString().trim());
+                        altura.getText().toString().trim());
 
                 boolean ok = servico.applyResolution(w, h);
 
                 status.setText(ok
-                    ? "Resolução aplicada."
-                    : "Não foi possível aplicar.");
+                        ? "Resolução aplicada."
+                        : "Não foi possível aplicar.");
 
             } else if ("restaurar".equals(acaoPendente)) {
-
                 boolean ok = servico.restoreResolution(
-                    larguraOriginal, alturaOriginal);
+                        larguraOriginal, alturaOriginal);
 
                 status.setText(ok
-                    ? "Resolução original restaurada."
-                    : "Não foi possível restaurar.");
+                        ? "Resolução original restaurada."
+                        : "Não foi possível restaurar.");
 
             } else {
                 int resultado = servico.getStatus();
@@ -294,12 +283,10 @@ public class MainActivity extends Activity {
                 getWindowManager().getDefaultDisplay()
                         .getRealMetrics(atual);
 
-                status.setText(
-                    "Serviço: " +
-                    (resultado == 1 ? "conectado" : "erro") +
-                    "\nAtual: " + atual.widthPixels +
-                    " x " + atual.heightPixels
-                );
+                status.setText("Serviço: " +
+                        (resultado == 1 ? "conectado" : "erro") +
+                        "\nAtual: " + atual.widthPixels +
+                        " x " + atual.heightPixels);
             }
 
         } catch (NumberFormatException e) {
@@ -317,6 +304,11 @@ public class MainActivity extends Activity {
 
         handler.removeCallbacks(timeout);
 
+        if (vinculacaoSolicitada) {
+            Shizuku.unbindUserService(
+                    argumentos, conexao, true);
+        }
+
         super.onDestroy();
     }
-        }
+            }
